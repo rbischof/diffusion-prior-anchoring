@@ -1,0 +1,18 @@
+# Urban wind flows with LTX-Video 2B 0.9.6-dev and DPA (paper, Sec. 4.9).
+# Data: WinDiNet simulations as videos of 113 frames at 256 x 256 with the channels (u, v, building mask), velocities
+# divided by 30 m/s (5,010 training simulations). The paper's VAEs also kept WinDiNet's physics loss on the decoded flow,
+# which this repository does not implement.
+base: ../base.yaml
+output: runs/ltx_wind_dpa
+backbone:
+  name: ltx_video
+  model: Lightricks/LTX-Video                                   # text encoder, tokenizer and scheduler
+  prompt_cache: cache/ltx_video_empty_prompt.pt
+  options: {checkpoint: ltxv-2b-0.9.6-dev-04-25.safetensors, fps: 24, max_sequence_length: 256}   # the paper's prompt length
+data:
+  train: data/windinet/train
+  val: data/windinet/val
+  modalities: [{name: wind, channels: 3}]
+anchor: {weight: 0.01}
+optim: {steps: 1570, batch_size: 32, micro_batch: 1, lr: 1.0e-5, min_lr: 1.0e-6}
+eval: {samples: 10}

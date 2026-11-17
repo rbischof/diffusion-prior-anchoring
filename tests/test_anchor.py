@@ -24,7 +24,8 @@ def test_gradient_is_the_residual():
         seen["z_t"] = z_t.clone()
         return torch.sin(z_t) + tl.view(-1, 1, 1, 1)           # any fixed function
 
-    loss, _, _ = anchor_loss(velocity, z, levels=(t, from_pi), generator=torch.Generator().manual_seed(1))
+    loss, _, _ = anchor_loss(velocity, z, (-8.0, 4.0), math.log(6.93), levels=(t, from_pi),
+                             generator=torch.Generator().manual_seed(1))
     loss.backward()
     tt = t.view(-1, 1, 1, 1)
     z_t = seen["z_t"]
@@ -40,7 +41,7 @@ def test_gaussian_prior_moves_latents_toward_the_mode():
     z0 = torch.full((n, 1), 1.5)
     z = z0.clone().requires_grad_(True)
     t = torch.full((n,), t0)
-    loss, _, _ = anchor_loss(gaussian_velocity, z, levels=(t, torch.zeros(n, dtype=torch.bool)),
+    loss, _, _ = anchor_loss(gaussian_velocity, z, (-8.0, 4.0), 0.0, levels=(t, torch.zeros(n, dtype=torch.bool)),
                              generator=torch.Generator().manual_seed(2))
     loss.backward()
     r_mean = float(z.grad.mean() * z.numel())
@@ -52,7 +53,7 @@ def test_sample_levels():
     lo, hi = -8.0, 4.0
     t_min, t_max = 1 / (1 + math.exp(0.5 * hi)), 1 / (1 + math.exp(0.5 * lo))   # t = sigmoid(-lambda / 2)
     for mix in (0.0, 0.5, 1.0):
-        t, from_pi = sample_levels(100_000, (lo, hi), 6.93, mix, torch.Generator().manual_seed(3))
+        t, from_pi = sample_levels(100_000, (lo, hi), math.log(6.93), mix, torch.Generator().manual_seed(3))
         assert float(from_pi.float().mean()) == pytest.approx(mix, abs=0.01)
         assert float(t.min()) >= t_min - 1e-6 and float(t.max()) <= t_max + 1e-6
     lam = 2 * torch.log((1 - t) / t)                            # mix = 1: pi truncated to the range

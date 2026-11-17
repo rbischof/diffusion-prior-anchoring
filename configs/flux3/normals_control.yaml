@@ -1,0 +1,4 @@
+# The unanchored control of normals_dpa.yaml: the same fine-tuning without the anchor and the noise floor.
+base: normals_dpa.yaml
+output: runs/flux3_normals_control
+anchor: {weight: 0.0}

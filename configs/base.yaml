@@ -1,0 +1,54 @@
+# Defaults of every run. Task configs inherit them with `base:` and override what differs.
+seed: 0
+device: cuda
+output: runs/default
+log_every: 10
+save_every: 500                # checkpoint (latest.pt, resumed automatically) every this many steps
+
+backbone:
+  name: flux3                  # flux3 | qwen_image | ltx_video | wan
+  model: black-forest-labs/flux-3-image-klein-base   # diffusers directory or Hub id
+  prompt_cache: cache/flux3_empty_prompt.pt          # empty-prompt embedding, computed once with the text encoder
+  prior_device: null           # device of the frozen prior if not `device`, e.g. cuda:1
+  options: {}                  # backbone-specific, see dpa/backbones/<name>.py
+
+data:
+  train: data/train            # directory of <name>.npy samples, see dpa/data.py
+  val: data/val
+  modalities:                  # one entry per modality, in the channel order of the arrays
+    - {name: rgb, channels: 3}
+  crop: null                   # random crop, (H, W) or (T, H, W)
+  num_workers: 4
+
+vae:
+  train: all                   # all | decoder (the decoder-only baseline)
+  gradient_checkpointing: true
+
+anchor:
+  weight: 1.0                  # beta, the anchor weight; 0 trains the unanchored control
+  logsnr_range: [-8, 4]        # log-SNR range of the anchor; its top sets the noise floor exp(-4 / 2) = 0.135
+  mix: 0.5                     # share of levels drawn from the diffusion model's training distribution pi
+  log_shift: null              # mean of logit t under pi; null: the backbone's
+  noise_floor: true            # applied only with weight > 0
+  warmup: [0.0, 0.0]           # anchor off for this fraction of the steps, then linear to full over the second
+
+loss:
+  reconstruction: l1           # l1 | l2
+  kl_weight: 1.0e-6            # KL in normalized latent units
+
+optim:
+  steps: 1000
+  batch_size: 16
+  micro_batch: 4               # batch_size / micro_batch accumulation steps
+  lr: 1.0e-4
+  min_lr: 0.0
+  schedule: cosine             # constant | cosine (to min_lr), after a linear warm-up
+  warmup_steps: 50
+  weight_decay: 0.0
+  grad_clip: 10.0
+  mixed_precision: bf16        # bf16 | none
+
+eval:
+  every: 500
+  samples: 16                  # validation samples for the round-trip nRMSE
+  dit_loss: false              # also log the frozen prior's loss on the validation latents (loads the prior)

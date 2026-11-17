@@ -1,0 +1,3 @@
+base: depth_normals_dpa.yaml
+output: runs/flux3_depth_normals_control
+anchor: {weight: 0.0}

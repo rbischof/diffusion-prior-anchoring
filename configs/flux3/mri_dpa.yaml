@@ -1,0 +1,12 @@
+# Accelerated MRI with FLUX 3 and DPA (paper, Sec. 4.8).
+# Data: coil-combined complex knee slices (mridata.org), divided by the 99.9th percentile of the volume's magnitude
+# and stored as (real, imaginary, 0), clipped to [-1, 1].
+base: ../base.yaml
+output: runs/flux3_mri_dpa
+backbone: {name: flux3, model: black-forest-labs/flux-3-image-klein-base, prompt_cache: cache/flux3_empty_prompt.pt}
+data:
+  train: data/knee_mri/train
+  val: data/knee_mri/val
+  modalities: [{name: mri, channels: 3}]
+anchor: {weight: 0.1}
+optim: {steps: 1000, batch_size: 16, micro_batch: 4, lr: 1.0e-4}

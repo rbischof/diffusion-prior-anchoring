@@ -1,0 +1,12 @@
+# Surface normals with FLUX 3 Image Klein Base and DPA (paper, Sec. 4.2).
+# Data: Hypersim normal maps at 576 x 768 (39,415 training frames), camera-space unit normals in [-1, 1], with masks
+# of the valid pixels. Afterwards, fine-tune FLUX 3 on the latents of runs/flux3_normals_dpa/vae with your DiT pipeline.
+base: ../base.yaml
+output: runs/flux3_normals_dpa
+backbone: {name: flux3, model: black-forest-labs/flux-3-image-klein-base, prompt_cache: cache/flux3_empty_prompt.pt}
+data:
+  train: data/hypersim_normals/train
+  val: data/hypersim_normals/val
+  modalities: [{name: normals, channels: 3}]
+anchor: {weight: 1.0}
+optim: {steps: 2464, batch_size: 16, micro_batch: 4, lr: 1.0e-4}

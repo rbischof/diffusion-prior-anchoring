@@ -9,15 +9,25 @@ description = "Diffusion Prior Anchoring: regularize VAE fine-tuning with the fr
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.10"
-dependencies = ["torch>=2.4"]
+dependencies = [
+    "torch>=2.4",
+    "diffusers @ git+https://github.com/huggingface/diffusers.git@a5eb4c1364370cb30875441965bcad89306624c0",
+    "transformers>=5.20",
+    "huggingface_hub",
+    "safetensors",
+    "numpy",
+    "pillow",
+    "pyyaml",
+]
 
 [project.optional-dependencies]
-flux3 = [
-    "diffusers @ git+https://github.com/huggingface/diffusers.git@a5eb4c1364370cb30875441965bcad89306624c0",
-    "transformers==5.20.2",
-    "peft>=0.21",
-]
+video = ["sentencepiece", "ftfy"]
+quant = ["bitsandbytes"]
 test = ["pytest"]
+
+[project.scripts]
+dpa-train = "dpa.train:main"
+dpa-check = "dpa.check:main"
 
 [tool.setuptools.packages.find]
 include = ["dpa*"]

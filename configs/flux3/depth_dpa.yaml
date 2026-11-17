@@ -1,0 +1,13 @@
+# Monocular depth with FLUX 3 and DPA (paper, Sec. 4.5): a one-channel VAE.
+# Data: Hypersim depth at 576 x 768 (the 21,239 frames of Marigold's depth and normal splits), log depth normalized to
+# [-1, 1] by per-image percentiles, with masks of the valid pixels. The anchor starts after 5% of the steps (the new
+# input and output layers first learn the target) and reaches its weight over the next 10%.
+base: ../base.yaml
+output: runs/flux3_depth_dpa
+backbone: {name: flux3, model: black-forest-labs/flux-3-image-klein-base, prompt_cache: cache/flux3_empty_prompt.pt}
+data:
+  train: data/hypersim_depth/train
+  val: data/hypersim_depth/val
+  modalities: [{name: depth, channels: 1}]
+anchor: {weight: 1.0, warmup: [0.05, 0.10]}
+optim: {steps: 10000, batch_size: 16, micro_batch: 4, lr: 1.0e-4}

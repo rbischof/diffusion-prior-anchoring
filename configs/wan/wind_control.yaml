@@ -1,0 +1,3 @@
+base: wind_dpa.yaml
+output: runs/wan_wind_control
+anchor: {weight: 0.0}

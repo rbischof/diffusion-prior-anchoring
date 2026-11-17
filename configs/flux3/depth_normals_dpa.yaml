@@ -1,0 +1,9 @@
+# Depth and surface normals in one latent with FLUX 3 and DPA (paper, Sec. 4.5): a four-channel VAE.
+# Data: [depth, normal x, normal y, normal z] per sample, as in depth_dpa.yaml and normals_dpa.yaml. The reconstruction
+# loss averages the two modalities (the paper weighted them with GradNorm, which this repository does not implement).
+base: depth_dpa.yaml
+output: runs/flux3_depth_normals_dpa
+data:
+  train: data/hypersim_depth_normals/train
+  val: data/hypersim_depth_normals/val
+  modalities: [{name: depth, channels: 1}, {name: normals, channels: 3}]

@@ -1,0 +1,5 @@
+# The decoder-only baseline of normals_dpa.yaml: the encoder stays the pretrained one.
+base: normals_dpa.yaml
+output: runs/flux3_normals_decoder
+vae: {train: decoder}
+anchor: {weight: 0.0}

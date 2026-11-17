@@ -1,0 +1,3 @@
+base: normals_dpa.yaml
+output: runs/qwen_normals_control
+anchor: {weight: 0.0}

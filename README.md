@@ -3,64 +3,123 @@
 <!-- authors, affiliations, paper / arXiv / project-page links: added after the review period -->
 
 **Diffusion Prior Anchoring (DPA)** is a regularizer for fine-tuning the VAE of a pretrained latent diffusion model on
-a new modality. When a VAE is fine-tuned for reconstruction alone, nothing ties its new latents to the pretrained
-diffusion model. DPA uses the frozen diffusion model itself as the regularizer: each training step noises the encoded
-latent, lets the frozen model denoise it, and regresses the latent onto that estimate (a score-distillation update).
-This costs one forward pass of the frozen model per VAE step and nothing at inference.
+a new modality, such as depth, surface normals, MRI, or flow fields. When a VAE is fine-tuned for reconstruction alone,
+nothing ties its new latents to the pretrained diffusion model. DPA uses the frozen diffusion model itself as the
+regularizer: each training step noises the encoded latent, lets the frozen model denoise it, and regresses the latent
+onto that estimate, a score-distillation update. This costs one forward pass of the frozen model per VAE step and
+nothing at inference. The diffusion model is then fine-tuned on the latents of the new VAE as usual.
 
 ![DPA](assets/teaser.png)
 
-We validate DPA on three image and video backbones (FLUX 3, LTX-Video, Wan2.2) and four tasks: monocular depth
-estimation, surface normal estimation, accelerated MRI reconstruction, and urban wind-flow simulation. DPA also
-applies to VAEs with more input and output channels (depth and normals in one latent) and to pruned VAEs.
+This repository contains DPA and a general VAE fine-tuning loop for any number of channels, for the image backbones
+FLUX 3 and Qwen-Image and the video backbones LTX-Video and Wan2.2, with the configurations of the paper's
+experiments with and without DPA.
 
 ## Installation
 
 ```bash
 git clone https://github.com/<owner>/diffusion-prior-anchoring.git
 cd diffusion-prior-anchoring
-pip install -e ".[flux3,test]"
+pip install -e ".[video,test]"
 ```
 
-FLUX 3 support needs diffusers at commit `a5eb4c1`, which the `flux3` extra installs. The FLUX 3 Image Klein Base
-weights are gated on Hugging Face (`black-forest-labs/flux-3-image-klein-base`) and come with their own license.
+FLUX 3 needs diffusers at commit `a5eb4c1`, which the install pins. The `video` extra adds the T5 tokenizer packages
+that LTX-Video and Wan need, and the `quant` extra adds bitsandbytes for a 4-bit Qwen-Image prior. Model weights come
+from their Hugging Face repositories under their own licenses (FLUX 3 Image Klein Base is gated).
 
-## Using DPA in your own VAE fine-tuning
+## Quick start
 
-The anchor needs only a function that returns the frozen model's velocity for noised, normalized latents.
+**1. Check the backbone.** The frozen prior's velocity loss on the latents of a natural image must be far below its
+loss on Gaussian-noise latents:
+
+```bash
+python -m dpa.check --backbone flux3 --model black-forest-labs/flux-3-image-klein-base --image photo.png \
+    --prompt-cache cache/flux3_empty_prompt.pt
+```
+
+**2. Prepare the data.** Each sample is a NumPy array `<name>.npy` of shape `[C, H, W]` (images) or `[C, T, H, W]`
+(videos) with values in `[-1, 1]`, optionally with `<name>.mask.npy` marking its valid pixels (`[1 or C, ...]`).
+Use one directory for training and one for validation. Converting a dataset to this layout is up to you; the configs
+describe what the paper used.
+
+**3. Fine-tune the VAE** with DPA and, for comparison, without it:
+
+```bash
+python -m dpa.train --config configs/flux3/normals_dpa.yaml data.train=/data/normals/train data.val=/data/normals/val
+python -m dpa.train --config configs/flux3/normals_control.yaml data.train=/data/normals/train data.val=/data/normals/val
+```
+
+Any config value can be overridden as `key.sub=value`. A run directory holds `log.jsonl` (losses, the round-trip
+nRMSE on validation, optionally the frozen prior's loss on the validation latents), `latest.pt` (an interrupted run
+resumes from it), and the fine-tuned VAE in `vae/`.
+
+**4. Fine-tune the diffusion model** on the latents of the new VAE with your usual training pipeline:
 
 ```python
-from dpa import add_noise_floor, anchor_loss, noise_floor
-from dpa.flux3 import SHIFT, Flux3Prior, decode, encode, encode_prompt, latent_stats
+from dpa.vae import load_vae
 
-encode_prompt(f"{flux3_dir}/text_encoder", "", "empty_prompt.pt")      # once: the unconditional prompt
-prior = Flux3Prior(flux3_dir, "empty_prompt.pt")
-sigma0 = noise_floor(4.0)                                               # log-SNR range [-8, 4]
-
-for x in loader:                                                        # target maps in [-1, 1]
-    post = encode(vae, x)
-    m, s = latent_stats(vae, post.mean)
-    z = add_noise_floor((post.sample() - m) / s, sigma0)                # the decoder sees the noise floor
-    loss = reconstruction_loss(decode(vae, z * s + m), x) + 1e-6 * post.kl().mean()
-    anchor, _, _ = anchor_loss(prior, (post.mean - m) / s, (-8.0, 4.0), SHIFT, mix=0.5)
-    (loss + beta * anchor).backward()                                   # beta = 1 for normals
-    optimizer.step(); optimizer.zero_grad()
+vae, backbone = load_vae("runs/flux3_normals_dpa/vae", device="cuda")
+posterior = backbone.encode(vae, x)                       # x: [B, C, H, W] in [-1, 1]
+mean, std = backbone.latent_stats(vae, posterior.mean)
+z = (posterior.mean - mean) / std                         # the normalized latents the diffusion model sees
 ```
 
-`anchor_loss` draws one noise level per latent from an equal mixture of uniform log-SNR levels and the diffusion
-model's training distribution, calls the frozen model once without gradient, and returns a surrogate whose gradient
-is the noise-prediction residual (velocity residual for the training-distribution draws). See `dpa/anchor.py`.
+## Configurations
 
-## Reproducing the paper
-
-| Result | Backbone | Scripts |
+| Config | Backbone | Data of the paper |
 |---|---|---|
-| Surface normals (Tab. 1), ablations (Tab. 2, 3, Fig. 3) | FLUX 3 | TODO |
-| Four-channel VAE for depth and normals (Tab. 4) | FLUX 3 | TODO |
-| Pruned VAEs | FLUX 3, Wan2.2 | TODO |
-| Comparison with the state of the art (Tab. 5) | FLUX 3 | TODO |
-| Accelerated MRI reconstruction (Tab. 6) | FLUX 3 | TODO |
-| Urban wind-flow simulation (Tab. 7) | LTX-Video, Wan2.2 | TODO |
+| `flux3/normals_{dpa,control,decoder}` | FLUX 3 | Hypersim surface normals |
+| `flux3/depth_{dpa,control}` | FLUX 3 | Hypersim depth, one channel |
+| `flux3/depth_normals_{dpa,control}` | FLUX 3 | depth and normals in one four-channel latent |
+| `flux3/mri_{dpa,control}` | FLUX 3 | knee MRI as (real, imaginary, 0) |
+| `qwen_image/normals_{dpa,control}` | Qwen-Image-Edit-2509 | Hypersim surface normals |
+| `ltx_video/wind_{dpa,control}` | LTX-Video 2B 0.9.6-dev | WinDiNet urban wind flows |
+| `wan/wind_{dpa,control}` | Wan2.2-TI2V-5B | WinDiNet urban wind flows |
+
+`*_dpa` trains with DPA, `*_control` without it (the same fine-tuning with `anchor.weight=0`), and `*_decoder` only
+the decoder. `configs/base.yaml` documents every option. The main ones:
+
+- `anchor.weight`: the anchor weight beta (1 for normals and depth, 0.1 for MRI, 0.01 for wind flows in the paper).
+- `anchor.logsnr_range`: the log-SNR range of the anchor. Its upper end also sets the noise floor of the decoder.
+- `anchor.mix`: the share of noise levels drawn from the diffusion model's training distribution instead of
+  uniformly in log-SNR.
+- `data.modalities`: one entry per modality with its number of channels. Anything other than one three-channel
+  modality replaces the VAE's first and last layers by channel groups initialized from the RGB layers.
+- `backbone.prior_device`: puts the frozen prior on another GPU (Qwen-Image's 20B transformer needs one).
+
+The configs cover the VAE fine-tuning of the paper. The paper's task-specific parts (WinDiNet's physics loss on the
+decoded flow, GradNorm for the four-channel VAE, the MRI posterior sampler, and the diffusion fine-tuning) are not
+part of this repository.
+
+## Using DPA in your own training loop
+
+`anchor_loss` needs only a function that returns the frozen model's velocity for noised, normalized latents:
+
+```python
+from dpa import add_noise_floor, anchor_loss, load_backbone, noise_floor
+
+backbone = load_backbone("flux3", "black-forest-labs/flux-3-image-klein-base",
+                         prompt_cache="cache/flux3_empty_prompt.pt")
+vae, prior = backbone.load_vae().cuda(), backbone.load_prior("cuda")
+sigma0 = noise_floor(4.0)                                 # log-SNR range [-8, 4]
+
+for x in loader:
+    post = backbone.encode(vae, x)
+    m, s = backbone.latent_stats(vae, post.mean)
+    z = add_noise_floor((post.sample() - m) / s, sigma0)  # the decoder sees the noise floor
+    loss = reconstruction_loss(backbone.decode(vae, z * s + m), x)
+    mu = (post.mean - m) / s
+    anchor, _, _ = anchor_loss(prior, mu, (-8.0, 4.0), backbone.log_shift(mu.shape), mix=0.5)
+    (loss + beta * anchor).backward()
+```
+
+The gradient of `anchor_loss` with respect to the latent is the noise-prediction residual for noise levels drawn
+uniformly in log-SNR and the velocity residual for levels drawn from the training distribution, without
+backpropagation through the prior (`dpa/anchor.py`).
+
+**Other backbones.** A backbone (`dpa/backbones/base.py`) provides the VAE's encoder, decoder and latent
+normalization, the frozen transformer as a velocity function of normalized latents, and the mean of its training
+distribution over logit noise levels. Subclass `Backbone` and add it to `BACKBONES` in `dpa/backbones/__init__.py`.
 
 ## Tests
 
@@ -74,11 +133,5 @@ pytest tests
 
 ## License
 
-The code is released under the Apache License 2.0 (`LICENSE`). Pretrained diffusion models and their fine-tuned
-weights are subject to the licenses of their original releases.
-
-## Acknowledgments
-
-The image experiments build on [Marigold V2](https://github.com/huawei-bayerlab/marigold-v2) and
-[diffusers](https://github.com/huggingface/diffusers), the wind-flow experiments on WinDiNet and the
-[LTX-Video-Trainer](https://github.com/Lightricks/LTX-Video-Trainer).
+The code is released under the Apache License 2.0 (`LICENSE`). Pretrained diffusion models and weights fine-tuned
+from them are subject to the licenses of their original releases.

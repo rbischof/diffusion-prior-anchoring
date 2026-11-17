@@ -1,0 +1,3 @@
+base: mri_dpa.yaml
+output: runs/flux3_mri_control
+anchor: {weight: 0.0}

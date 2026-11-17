@@ -1,0 +1,16 @@
+# Surface normals with Qwen-Image-Edit-2509 and DPA (paper, supplement). Data as in ../flux3/normals_dpa.yaml.
+# The 20B transformer (41 GB in bf16) needs its own GPU, or options.quantize: nf4. The log-SNR range follows
+# Qwen-Image's noise schedule (FLUX 3's range shifted by 2.67).
+base: ../base.yaml
+output: runs/qwen_normals_dpa
+backbone:
+  name: qwen_image
+  model: Qwen/Qwen-Image-Edit-2509
+  prompt_cache: cache/qwen_image_edit_empty_prompt.pt
+  prior_device: cuda:1
+data:
+  train: data/hypersim_normals/train
+  val: data/hypersim_normals/val
+  modalities: [{name: normals, channels: 3}]
+anchor: {weight: 0.5, logsnr_range: [-5.33, 6.67]}
+optim: {steps: 2464, batch_size: 16, micro_batch: 4, lr: 2.0e-5}

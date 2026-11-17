@@ -1,0 +1,17 @@
+# Urban wind flows with Wan2.2-TI2V-5B and DPA (paper, Sec. 4.9). Data as in ../ltx_video/wind_dpa.yaml, trained on
+# random windows of 33 frames. log_shift 1.248 is the training distribution of LTX-Video's trainer at the 1,856 tokens
+# of a full 113-frame clip, the setting of the paper.
+base: ../base.yaml
+output: runs/wan_wind_dpa
+backbone:
+  name: wan
+  model: Wan-AI/Wan2.2-TI2V-5B-Diffusers
+  prompt_cache: cache/wan22_ti2v_empty_prompt.pt
+data:
+  train: data/windinet/train
+  val: data/windinet/val
+  modalities: [{name: wind, channels: 3}]
+  crop: [33, 256, 256]
+anchor: {weight: 0.01, log_shift: 1.248}
+optim: {steps: 785, batch_size: 32, micro_batch: 1, lr: 1.0e-5, min_lr: 1.0e-6}
+eval: {samples: 10}
