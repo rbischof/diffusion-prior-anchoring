@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dpa"
+version = "0.1.0"
+description = "Diffusion Prior Anchoring: regularize VAE fine-tuning with the frozen latent diffusion model"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = ["torch>=2.4"]
+
+[project.optional-dependencies]
+flux3 = [
+    "diffusers @ git+https://github.com/huggingface/diffusers.git@a5eb4c1364370cb30875441965bcad89306624c0",
+    "transformers==5.20.2",
+    "peft>=0.21",
+]
+test = ["pytest"]
+
+[tool.setuptools.packages.find]
+include = ["dpa*"]
