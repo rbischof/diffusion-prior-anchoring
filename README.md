@@ -1,6 +1,11 @@
 # Anchoring VAE Fine-Tuning to Its Latent Diffusion Prior
 
-<!-- authors, affiliations, paper / arXiv / project-page links: added after the review period -->
+Rafael Bischof<sup>1</sup>, Dominik Narnhofer<sup>1</sup>, Julius Erbach<sup>1,2</sup>, Michael Kraus<sup>3</sup>,
+Konrad Schindler<sup>1</sup>, Bernd Bickel<sup>1</sup>
+
+<sup>1</sup>ETH Zurich, <sup>2</sup>MPI Informatics, <sup>3</sup>TU Darmstadt
+
+[Paper (arXiv)](https://arxiv.org/abs/2611.31651) · [Project page](https://rbischof.github.io/diffusion-prior-anchoring/)
 
 **Diffusion Prior Anchoring (DPA)** is a regularizer for fine-tuning the VAE of a pretrained latent diffusion model on
 a new modality, such as depth, surface normals, MRI, or flow fields. When a VAE is fine-tuned for reconstruction alone,
@@ -18,7 +23,7 @@ experiments with and without DPA.
 ## Installation
 
 ```bash
-git clone https://github.com/<owner>/diffusion-prior-anchoring.git
+git clone https://github.com/rbischof/diffusion-prior-anchoring.git
 cd diffusion-prior-anchoring
 pip install -e ".[video,test]"
 ```
@@ -129,7 +134,14 @@ pytest tests
 
 ## Citation
 
-<!-- BibTeX after the review period -->
+```bibtex
+@article{bischof2026anchoring,
+  title   = {Anchoring {VAE} Fine-Tuning to Its Latent Diffusion Prior},
+  author  = {Bischof, Rafael and Narnhofer, Dominik and Erbach, Julius and Kraus, Michael and Schindler, Konrad and Bickel, Bernd},
+  journal = {arXiv preprint arXiv:2611.31651},
+  year    = {2026}
+}
+```
 
 ## License
 
