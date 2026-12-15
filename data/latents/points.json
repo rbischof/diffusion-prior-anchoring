@@ -1,0 +1,131 @@
+{
+ "n_points": 3000,
+ "sets": [
+  "image",
+  "noise",
+  "s0",
+  "dpa_616",
+  "dpa_1232",
+  "dpa_1848",
+  "dpa_2464",
+  "ctrl_616",
+  "ctrl_1232",
+  "ctrl_1848",
+  "ctrl_2464"
+ ],
+ "projections": [
+  "pca",
+  "umap",
+  "tsne"
+ ],
+ "layout": {
+  "coords": {
+   "dtype": "int16 little-endian",
+   "offset_bytes": 0,
+   "shape": [
+    3,
+    11,
+    3000,
+    2
+   ],
+   "order": "projection, set, point, (x, y)"
+  },
+  "positions": {
+   "dtype": "uint8",
+   "offset_bytes": 396000,
+   "shape": [
+    3000,
+    3
+   ],
+   "order": "point, (frame, y, x) at 1/8 resolution (72 x 96 grid)"
+  }
+ },
+ "decode": "value = q * scale[axis] + offset[axis]",
+ "proj": {
+  "pca": {
+   "offset": [
+    2.1070067946179982,
+    0.19877230071702456
+   ],
+   "scale": [
+    0.00018284941033805895,
+    0.00015930902793987906
+   ],
+   "axes": [
+    "PC 1",
+    "PC 2"
+   ],
+   "centre": "mean of the reference image latents",
+   "pc_variance": [
+    3.5008778048289635,
+    3.252335705554066
+   ],
+   "pc_variance_share": [
+    0.12289606235095547,
+    0.11417115190501162
+   ]
+  },
+  "umap": {
+   "offset": [
+    4.66124153137207,
+    0.9561014175415039
+   ],
+   "scale": [
+    0.000362519469613191,
+    0.00034003511399087987
+   ],
+   "params": {
+    "n_neighbors": 30,
+    "min_dist": 0.3,
+    "metric": "euclidean",
+    "random_state": 0,
+    "package": "umap-learn 0.6.0",
+    "fit_on": "union of all 11 sets x 3000 points (32-d, normalized units)"
+   }
+  },
+  "tsne": {
+   "offset": [
+    2.440644543080296,
+    -1.5254123890232663
+   ],
+   "scale": [
+    0.003045242869944853,
+    0.003098820721099696
+   ],
+   "params": {
+    "perplexity": 30,
+    "initialization": "pca",
+    "metric": "euclidean",
+    "random_state": 0,
+    "package": "openTSNE 1.0.4",
+    "fit_on": "union of all 11 sets x 3000 points (32-d, normalized units)"
+   }
+  }
+ },
+ "pca_extent": {
+  "x": [
+   -3.450698714649372,
+   6.126638886900178
+  ],
+  "y": [
+   -4.1388375166455855,
+   4.261656286600063
+  ],
+  "rule": "per axis, the lowest 0.5th and the highest 99.5th percentile of any set's points",
+  "covered_all": 0.9968787878787879,
+  "covered_per_set": {
+   "image": 0.9836666666666667,
+   "noise": 0.9996666666666667,
+   "s0": 0.9973333333333333,
+   "dpa_616": 1.0,
+   "dpa_1232": 1.0,
+   "dpa_1848": 1.0,
+   "dpa_2464": 1.0,
+   "ctrl_616": 0.9933333333333333,
+   "ctrl_1232": 0.996,
+   "ctrl_1848": 0.9976666666666667,
+   "ctrl_2464": 0.998
+  }
+ },
+ "seed": 0
+}

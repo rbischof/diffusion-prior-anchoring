@@ -1,0 +1,203 @@
+{
+ "n_points": 3000,
+ "point_order": "as points.bin (positions block)",
+ "dtype": "uint8",
+ "colours": {
+  "photo": "RGB input",
+  "frozen": "RGB, original FLUX.3 decoder",
+  "ctrl": "normals (Marigold V2 colours), control's final decoder",
+  "dpa": "normals (Marigold V2 colours), DPA's final decoder"
+ },
+ "block": "mean over the point's 8 x 8 pixel block of the 576 x 768 decode (normals: of the clamped vectors, renormalized)",
+ "entries": [
+  {
+   "set": "image",
+   "decoder": "photo",
+   "offset_bytes": 0,
+   "shape": [
+    3000,
+    3
+   ]
+  },
+  {
+   "set": "image",
+   "decoder": "frozen",
+   "offset_bytes": 9000,
+   "shape": [
+    3000,
+    3
+   ]
+  },
+  {
+   "set": "s0",
+   "decoder": "frozen",
+   "offset_bytes": 18000,
+   "shape": [
+    3000,
+    3
+   ]
+  },
+  {
+   "set": "s0",
+   "decoder": "ctrl",
+   "offset_bytes": 27000,
+   "shape": [
+    3000,
+    3
+   ]
+  },
+  {
+   "set": "s0",
+   "decoder": "dpa",
+   "offset_bytes": 36000,
+   "shape": [
+    3000,
+    3
+   ]
+  },
+  {
+   "set": "ctrl_616",
+   "decoder": "frozen",
+   "offset_bytes": 45000,
+   "shape": [
+    3000,
+    3
+   ]
+  },
+  {
+   "set": "ctrl_616",
+   "decoder": "ctrl",
+   "offset_bytes": 54000,
+   "shape": [
+    3000,
+    3
+   ]
+  },
+  {
+   "set": "ctrl_1232",
+   "decoder": "frozen",
+   "offset_bytes": 63000,
+   "shape": [
+    3000,
+    3
+   ]
+  },
+  {
+   "set": "ctrl_1232",
+   "decoder": "ctrl",
+   "offset_bytes": 72000,
+   "shape": [
+    3000,
+    3
+   ]
+  },
+  {
+   "set": "ctrl_1848",
+   "decoder": "frozen",
+   "offset_bytes": 81000,
+   "shape": [
+    3000,
+    3
+   ]
+  },
+  {
+   "set": "ctrl_1848",
+   "decoder": "ctrl",
+   "offset_bytes": 90000,
+   "shape": [
+    3000,
+    3
+   ]
+  },
+  {
+   "set": "ctrl_2464",
+   "decoder": "frozen",
+   "offset_bytes": 99000,
+   "shape": [
+    3000,
+    3
+   ]
+  },
+  {
+   "set": "ctrl_2464",
+   "decoder": "ctrl",
+   "offset_bytes": 108000,
+   "shape": [
+    3000,
+    3
+   ]
+  },
+  {
+   "set": "dpa_616",
+   "decoder": "frozen",
+   "offset_bytes": 117000,
+   "shape": [
+    3000,
+    3
+   ]
+  },
+  {
+   "set": "dpa_616",
+   "decoder": "dpa",
+   "offset_bytes": 126000,
+   "shape": [
+    3000,
+    3
+   ]
+  },
+  {
+   "set": "dpa_1232",
+   "decoder": "frozen",
+   "offset_bytes": 135000,
+   "shape": [
+    3000,
+    3
+   ]
+  },
+  {
+   "set": "dpa_1232",
+   "decoder": "dpa",
+   "offset_bytes": 144000,
+   "shape": [
+    3000,
+    3
+   ]
+  },
+  {
+   "set": "dpa_1848",
+   "decoder": "frozen",
+   "offset_bytes": 153000,
+   "shape": [
+    3000,
+    3
+   ]
+  },
+  {
+   "set": "dpa_1848",
+   "decoder": "dpa",
+   "offset_bytes": 162000,
+   "shape": [
+    3000,
+    3
+   ]
+  },
+  {
+   "set": "dpa_2464",
+   "decoder": "frozen",
+   "offset_bytes": 171000,
+   "shape": [
+    3000,
+    3
+   ]
+  },
+  {
+   "set": "dpa_2464",
+   "decoder": "dpa",
+   "offset_bytes": 180000,
+   "shape": [
+    3000,
+    3
+   ]
+  }
+ ]
+}

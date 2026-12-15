@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Diffusion Prior Anchoring</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="DPA: a regularizer for fine-tuning the VAE of a latent diffusion model on a new modality, anchored to the frozen diffusion prior.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Colours follow the paper's figures: DPA in indigo, the control in a dark neutral, the image latents the prior is
+   trained on in light grey. One accent only. */
+:root {
+  --bg: #fbfbf9; --panel: #ffffff; --fg: #141413; --muted: #5d5c58; --faint: #9e9c96; --line: #e4e3df; --soft: #f1f0ec;
+  --ref: #c9c7c0; --ctrl: #3d3c39; --accent: #3f3fd6; --accent-soft: rgba(63, 63, 214, 0.12);
+  --sans: "Lato", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111113; --panel: #18181b; --fg: #ecebe7; --muted: #a3a29c; --faint: #6c6b66; --line: #2b2b2e; --soft: #1f1f23;
+  --ref: #46454a; --ctrl: #d2d0c9; --accent: #9a9aff; --accent-soft: rgba(154, 154, 255, 0.16); color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #111113; --panel: #18181b; --fg: #ecebe7; --muted: #a3a29c; --faint: #6c6b66; --line: #2b2b2e; --soft: #1f1f23;
+  --ref: #46454a; --ctrl: #d2d0c9; --accent: #9a9aff; --accent-soft: rgba(154, 154, 255, 0.16); color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font: 17px/1.6 var(--sans); margin: 0; }
+.wrap { max-width: 1060px; margin: 0 auto; padding-block: 56px 96px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 88px; }
+header, section { display: grid; gap: 18px; min-width: 0; }
+header { justify-items: center; text-align: center; gap: 14px; }
+h1 { font: 900 clamp(1.9rem, 4.6vw, 3rem)/1.12 var(--sans); margin: 0; letter-spacing: -0.01em; text-wrap: balance; max-width: 22ch; }
+.sub { font: 700 1.05rem/1.4 var(--sans); color: var(--accent); margin: 0; letter-spacing: 0.02em; }
+.authors { color: var(--muted); margin: 0; font-size: 0.98rem; }
+.links { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 6px; }
+.links a, .links span { font: 700 0.9rem var(--sans); padding: 7px 18px; border-radius: 999px; border: 1.5px solid var(--fg);
+  color: var(--fg); text-decoration: none; }
+.links a:hover { background: var(--fg); color: var(--bg); }
+.links span { border-color: var(--line); color: var(--faint); }
+h2 { font: 900 1.65rem/1.2 var(--sans); margin: 0; text-wrap: balance; }
+h3 { font: 700 1.05rem/1.3 var(--sans); margin: 0; }
+p { margin: 0; max-width: 72ch; }
+.lede { color: var(--muted); }
+.note { font-size: 0.86rem; color: var(--muted); max-width: 90ch; }
+.eyebrow { font: 700 0.76rem/1.3 var(--sans); text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent); margin: 0; }
+.eyebrow + h2 { margin-top: -10px; }
+a { color: var(--accent); }
+.muted { color: var(--muted); }
+
+/* teaser */
+.teaser { display: grid; grid-template-columns: 40.2fr 57.8fr; gap: 28px; align-items: end; margin: 0; }
+.teaser figure { margin: 0; display: grid; gap: 8px; min-width: 0; }
+.teaser img { width: 100%; height: auto; display: block; }
+.teaser figcaption { font-size: 0.9rem; text-align: center; color: var(--muted); }
+.teaser figcaption b { color: var(--fg); }
+.figimg { border-radius: 4px; background: #fff; }
+@media (max-width: 720px) { .teaser { grid-template-columns: 1fr; } }
+.capline { font-size: 0.9rem; color: var(--muted); max-width: 96ch; }
+
+.abstract { max-width: 76ch; justify-self: center; display: grid; gap: 12px; }
+.abstract p { max-width: none; text-align: justify; hyphens: auto; }
+@media (max-width: 600px) { .abstract p { text-align: left; } }
+
+/* method */
+.eq { font: 1.08rem/1.5 "Times New Roman", "Iowan Old Style", Georgia, serif; text-align: center; padding: 14px 16px;
+  background: var(--soft); border-radius: 6px; overflow-x: auto; white-space: nowrap; max-width: 72ch; }
+.eq i { font-style: italic; }
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 16px 28px; max-width: 1000px; }
+.steps div { display: grid; gap: 4px; align-content: start; }
+.steps b { font: 900 0.8rem var(--sans); color: var(--accent); letter-spacing: 0.08em; text-transform: uppercase; }
+.steps p { font-size: 0.95rem; }
+
+/* controls */
+.tabs, .seg { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tabs button, .seg button { font: 700 0.82rem var(--sans); color: var(--fg); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 999px; padding: 5px 13px; cursor: pointer; }
+.tabs button[aria-pressed="true"], .seg button[aria-pressed="true"] { background: var(--fg); border-color: var(--fg); color: var(--bg); }
+button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ctl { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; font-size: 0.86rem; color: var(--muted); }
+.ctl label { display: flex; gap: 8px; align-items: center; }
+.ctl .k { font: 700 0.74rem var(--sans); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+input[type="range"] { accent-color: var(--accent); }
+.play { font: 700 0.82rem var(--sans); color: var(--bg); background: var(--accent); border: 0; border-radius: 999px;
+  padding: 6px 14px; cursor: pointer; min-width: 70px; }
+
+/* tables */
+.tw { overflow-x: auto; }
+table { border-collapse: collapse; font-variant-numeric: tabular-nums; width: 100%; }
+th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th:first-child, td:first-child { padding-left: 0; }
+th { font: 700 0.74rem/1.3 var(--sans); color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+td { font-size: 0.95rem; }
+td.num, th.num { text-align: right; font-family: var(--mono); font-size: 0.88rem; }
+th.num { font-family: var(--sans); font-size: 0.74rem; }
+.dpa { color: var(--accent); font-weight: 700; }
+td.gain { min-width: 190px; white-space: nowrap; }
+.gtrack { display: inline-block; width: 110px; height: 8px; background: var(--soft); border-radius: 4px; vertical-align: middle;
+  margin-right: 10px; overflow: hidden; }
+.gbar { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+.gval { font: 500 0.88rem var(--mono); color: var(--accent); }
+
+/* charts */
+.chart { min-width: 0; }
+.chart svg { display: block; overflow: visible; }
+.panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 24px 36px; }
+.cap { font: 700 0.9rem var(--sans); margin-bottom: 4px; }
+.cap span { color: var(--muted); font-weight: 400; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.84rem; color: var(--muted); align-items: center; }
+.key { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; box-sizing: border-box; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 28px 40px; }
+.two > div { display: grid; gap: 10px; align-content: start; min-width: 0; }
+
+/* image grids */
+.imgs { display: grid; gap: 8px; }
+.imgs figure { margin: 0; display: grid; gap: 4px; min-width: 0; }
+.imgs img, .imgs canvas { width: 100%; height: auto; display: block; border-radius: 3px; background: var(--soft); }
+.imgs figcaption { font: 0.78rem/1.3 var(--sans); color: var(--muted); }
+.imgs figcaption b { color: var(--fg); font-weight: 700; }
+.imgs figcaption .v { font-family: var(--mono); }
+.pending { padding: 28px; border: 1px dashed var(--line); border-radius: 6px; color: var(--muted); font-size: 0.9rem; text-align: center; }
+
+details { border-top: 1px solid var(--line); padding-top: 10px; }
+details > summary { cursor: pointer; font: 700 0.86rem var(--sans); color: var(--muted); }
+details[open] > summary { margin-bottom: 14px; }
+
+pre.bib { font: 0.82rem/1.5 var(--mono); background: var(--soft); padding: 16px; border-radius: 6px; overflow-x: auto; margin: 0; }
+footer { font-size: 0.8rem; color: var(--faint); text-align: center; }
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Anchoring VAE Fine-Tuning to Its Latent Diffusion Prior</h1>
+    <p class="sub">Diffusion Prior Anchoring (DPA)</p>
+    <p class="authors">Rafael Bischof<sup>1</sup>&ensp; Dominik Narnhofer<sup>1</sup>&ensp; Julius Erbach<sup>1,2</sup>&ensp; Michael Kraus<sup>3</sup>&ensp; Konrad Schindler<sup>1</sup>&ensp; Bernd Bickel<sup>1</sup><br><sup>1</sup>ETH Zurich&ensp; <sup>2</sup>MPI Informatics&ensp; <sup>3</sup>TU Darmstadt</p>
+    <div class="links">
+      <a href="https://arxiv.org/pdf/2611.31651">Paper</a>
+      <a href="https://arxiv.org/abs/2611.31651">arXiv</a>
+      <a href="https://github.com/rbischof/diffusion-prior-anchoring">Code</a>
+      <a href="#citation">BibTeX</a>
+    </div>
+  </header>
+
+  <section aria-label="Overview figure">
+    <div class="teaser">
+      <figure><img class="figimg" src="assets/teaser_a.png" alt="VAE fine-tuning with DPA: the encoder's latent z is noised, denoised by the frozen DiT into z-hat, and the DPA loss pulls z toward z-hat, next to the reconstruction loss." width="1400" height="759">
+        <figcaption><b>Step 1:</b> fine-tune the VAE with DPA</figcaption></figure>
+      <figure><img class="figimg" src="assets/teaser_b.png" alt="Gain of DPA over plain VAE fine-tuning against the round-trip error of the frozen VAE: depth 3.3%, normals 4.0%, wind simulation 5.2%, MRI 7.2%, multi-modal depth and normals 9.3%." width="2000" height="839">
+        <figcaption><b>Step 2:</b> fine-tune the DiT on the new latents</figcaption></figure>
+    </div>
+    <p class="capline">During VAE adaptation, DPA pulls each latent <i>z</i> toward <i>&#7825;</i>, its denoised estimate generated by
+      the frozen diffusion transformer (DiT). Fine-tuning the DiT on the DPA latents yields gains that grow with the
+      round-trip error of the frozen VAE. Multi-modal: gain on depth with a four-channel VAE, whose input the frozen VAE
+      cannot encode (n/a).</p>
+  </section>
+
+  <section class="abstract" aria-labelledby="h-abstract">
+    <h2 id="h-abstract">Abstract</h2>
+    <p>Pretrained latent diffusion models are effective priors for transfer learning, from geometry estimation to physics
+      simulation. Existing approaches fine-tune the diffusion backbone but freeze the encoder of the VAE to preserve the
+      latent distribution. However, a frozen encoder may miss salient details in non-RGB inputs and is limited to three
+      channels. We introduce <b>Diffusion Prior Anchoring (DPA)</b>, a regularizer applied during VAE fine-tuning that uses a
+      score-distillation update to steer latents toward the high-density manifold on which the pretrained diffusion model
+      denoises accurately. We validate DPA across three image and video models (FLUX&nbsp;3, LTX-Video, Wan2.2) and four
+      tasks: monocular depth estimation, MRI reconstruction, wind-flow simulation, and surface normal estimation, where DPA
+      lowers the prediction error by 7.5% relative to the frozen VAE, 4.9% to decoder-only fine-tuning, and 4.0% to
+      unanchored VAE fine-tuning. Its gain grows the further the target data lies from the RGB training distribution, from
+      3.3% on monocular depth estimation to 7.2% on complex-valued MRI. DPA also applies to modified VAEs, including pruned
+      and multi-channel variants. With a four-channel VAE that encodes depth and surface normals, it lowers depth
+      estimation error by 9.3%.</p>
+  </section>
+
+  <section id="method" aria-labelledby="h-method">
+    <p class="eyebrow">Method</p>
+    <h2 id="h-method">One forward pass of the frozen DiT per VAE step</h2>
+    <p>A latent diffusion model pairs a VAE with a diffusion transformer trained on the VAE's latents of RGB images.
+      Transferring it to depth, surface normals, MRI or flow fields usually means fine-tuning the DiT on latents of a frozen
+      encoder that was never trained on such data. DPA instead fine-tunes the VAE on the new data and adds a term that keeps
+      the new latents where the frozen DiT denoises well.</p>
+    <div class="steps">
+      <div><b>Noise</b><p>Each VAE step perturbs the encoded latent <i>z</i> to <i>z<sub>t</sub></i> at a random noise level.</p></div>
+      <div><b>Denoise</b><p>The frozen DiT predicts the noise and thereby a clean estimate <i>&#7825;</i>. No gradient flows through it.</p></div>
+      <div><b>Anchor</b><p>The encoder receives the score-distillation gradient, which moves <i>z</i> toward <i>&#7825;</i>, next to the reconstruction and KL terms.</p></div>
+      <div><b>Fine-tune</b><p>The DiT is then fine-tuned on the latents of the new VAE as usual. Inference is unchanged.</p></div>
+    </div>
+    <div class="eq">&nabla;<sub><i>z</i></sub>&thinsp;&#8466;<sub>DPA</sub> = &#120124;<sub><i>t</i>,&thinsp;<i>&epsilon;</i></sub>&thinsp;[&thinsp;<i>&epsilon;&#770;</i><sub><i>&phi;</i></sub>(<i>z<sub>t</sub></i>,&thinsp;<i>t</i>) &minus; <i>&epsilon;</i>&thinsp;]
+      &nbsp;&nbsp;&nbsp;with&nbsp; <i>z<sub>t</sub></i> = (1&minus;<i>t</i>)&thinsp;<i>z</i> + <i>t&thinsp;&epsilon;</i></div>
+    <p class="note">Shown for noise levels drawn uniformly in log-SNR. DPA mixes these with draws from the DiT's training
+      distribution, and the decoder reconstructs from the latent plus a small noise floor, so that it only uses what the
+      anchor sees.</p>
+  </section>
+
+  <section id="latents" aria-labelledby="h-latents">
+    <p class="eyebrow">Latent space</p>
+    <h2 id="h-latents">Where the latents go during VAE fine-tuning</h2>
+    <div id="lat-root"><div class="pending">Loading the latent explorer&hellip;</div></div>
+  </section>
+
+  <section id="results" aria-labelledby="h-results">
+    <p class="eyebrow">Results</p>
+    <h2 id="h-results">DPA improves every task and backbone</h2>
+    <p class="lede">Each row compares two fine-tunings of the same VAE, trained and evaluated identically: plain fine-tuning
+      on the reconstruction loss (control) and fine-tuning with DPA. The diffusion model is then fine-tuned on each VAE's
+      latents with the same recipe.</p>
+    <div class="tw"><table id="t-summary"></table></div>
+    <p class="note">Normals: mean over iBims-1, NYUv2, ScanNet. Depth: mean over NYUv2, KITTI, ETH3D, ScanNet, DIODE, four
+      sampling seeds. MRI: 96 test slices, gain as the reduction of the RMSE. Wind: 1,000 test simulations of WinDiNet.
+      Reductions are computed before rounding.</p>
+  </section>
+
+  <section id="per-image" aria-labelledby="h-perimage">
+    <p class="eyebrow">Every test image</p>
+    <h2 id="h-perimage">Every test image, one point</h2>
+    <div id="pi-root"><div class="pending">Loading the per-image explorer&hellip;</div></div>
+  </section>
+
+  <section id="mri" aria-labelledby="h-mri">
+    <p class="eyebrow">Accelerated MRI</p>
+    <h2 id="h-mri">Knee MRI from one twelfth of the measurements</h2>
+    <p class="lede">An MRI scanner measures the spatial frequencies of an image (k-space) one line at a time, so scans are
+      slow. Accelerated MRI measures only part of k-space, here one twelfth. The image computed directly from these
+      measurements (zero-filled) is blurred and aliased, and the reconstruction has to fill in the missing frequencies.
+      FLUX&nbsp;3, fine-tuned on clean knee slices, serves as the prior, and the measurements enter only at inference.</p>
+    <div class="two">
+      <div><div class="cap">Reconstruction quality <span>(96 test slices)</span></div><div class="chart" id="c-mri"></div></div>
+      <div id="mri-scatter-slot"></div>
+    </div>
+    <div id="mri-root"><div class="pending">Loading the MRI viewer&hellip;</div></div>
+  </section>
+
+  <section id="sota" aria-labelledby="h-sota">
+    <p class="eyebrow">Published methods</p>
+    <h2 id="h-sota">Competitive with specialized depth and normal estimators</h2>
+    <p class="lede">With more data (Hypersim and Virtual KITTI&nbsp;2) and the pixel-space second stage of Marigold&nbsp;V2,
+      FLUX&nbsp;3 with a DPA VAE gives the most accurate surface normals among these methods and depth second only to
+      Marigold&nbsp;V2.</p>
+    <div class="legend"><span><i class="key" style="background: var(--accent)"></i>ours</span>
+      <span><i class="key" style="background: var(--ctrl)"></i>published</span>
+      <span><i class="key" style="border: 1.5px solid var(--faint)"></i>more than 5M training images</span></div>
+    <div class="two">
+      <div><h3>Surface normals</h3><div class="tabs" id="tabs-sota-n" role="group" aria-label="Benchmark"></div>
+        <div class="chart" id="c-sota-n"></div></div>
+      <div><h3>Monocular depth</h3><div class="tabs" id="tabs-sota-d" role="group" aria-label="Benchmark"></div>
+        <div class="chart" id="c-sota-d"></div></div>
+    </div>
+    <p class="note">Published numbers from Marigold&nbsp;V2 (Pavlovi&#263; et al.). Ours: one sample per image, mean over four
+      seeds. Joint latent: one four-channel VAE and one model for depth and normals. Hover a dot for the number of training images.</p>
+  </section>
+
+  <section id="ablations" aria-labelledby="h-abl">
+    <p class="eyebrow">Analysis</p>
+    <h2 id="h-abl">The gain comes from the anchor, not from scale, compute or proximity</h2>
+    <p class="lede">Surface normals, error of alternative ways to fine-tune the VAE relative to DPA, with 95% confidence
+      intervals from a paired bootstrap over test images. None of them closes the gap: neither shrinking the control's
+      latents to DPA's scale, nor giving it DPA's compute, nor keeping its latents close to those of the frozen
+      encoder.</p>
+    <div class="chart" id="c-alt"></div>
+    <h3>Data efficiency</h3>
+    <p class="lede">The margin holds from 1% of the training data to all of it. With 10% of Hypersim, DPA is more accurate than
+      the control trained on all of it.</p>
+    <div class="panels" id="p-data"></div>
+  </section>
+
+  <section id="citation" aria-labelledby="h-cite">
+    <h2 id="h-cite">Citation</h2>
+    <pre class="bib">@article{bischof2026anchoring,
+  title   = {Anchoring {VAE} Fine-Tuning to Its Latent Diffusion Prior},
+  author  = {Bischof, Rafael and Narnhofer, Dominik and Erbach, Julius and Kraus, Michael and Schindler, Konrad and Bickel, Bernd},
+  journal = {arXiv preprint arXiv:2611.31651},
+  year    = {2026}
+}</pre>
+  </section>
+
+  <footer>Code is released under the Apache License 2.0. Pretrained models remain under their original licenses.</footer>
+</div>
+
+<script src="js/charts.js"></script>
+<script src="js/latents.js"></script>
+<script src="js/perimage.js"></script>
+<script src="js/mri.js"></script>
+
+</body>
+</html>
