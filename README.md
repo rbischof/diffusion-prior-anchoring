@@ -94,7 +94,49 @@ the decoder. `configs/base.yaml` documents every option. The main ones:
 
 The configs cover the VAE fine-tuning of the paper. The paper's task-specific parts (WinDiNet's physics loss on the
 decoded flow, GradNorm for the four-channel VAE, the MRI posterior sampler, and the diffusion fine-tuning) are not
-part of this repository.
+part of this repository. The fine-tuned depth and normals models can be run with `dpa.predict` (next section).
+
+## Pretrained models
+
+The FLUX 3 models of the paper's comparison with the state of the art are in the Hugging Face repository
+`rabischof/diffusion-prior-anchoring`, one subfolder each:
+
+| Subfolder | Predicts |
+|---|---|
+| `flux3-depth` | relative depth |
+| `flux3-normals` | surface normals |
+| `flux3-depth-normals` | depth and normals, from one four-channel latent |
+| `flux3-mri-vae` | no predictor: the DPA VAE of the MRI experiment (`dpa.vae.load_vae`) |
+
+Each predictor is a LoRA (rank 128) for FLUX 3 Image Klein Base in its edit mode and the DPA VAE whose decoder was
+fine-tuned together with it. The image's latent (from the original VAE) is the reference, the target's latent is
+generated in two Euler steps from seeded noise, and the DPA VAE decodes it. FLUX 3 itself is loaded from
+`black-forest-labs/flux-3-image-klein-base` (gated: accept its license on Hugging Face first); its text encoder is not
+needed.
+
+```bash
+python -m dpa.predict --model rabischof/diffusion-prior-anchoring/flux3-depth-normals --input photos/ --out preds/
+```
+
+`--model` also takes a local copy of a subfolder, `--input` an image or a folder of images, and `--seed` the noise seed
+(default 0, as in the paper's single-sample results). Per image, the outputs are:
+
+- `<name>_depth.npy`: float32 `[H, W]`, relative log depth, i.e. an affine function of log depth (about -1 near,
+  1 far); metric depth is `exp(a * d + b)` with a scale `a` and shift `b` fitted to known depths. `<name>_depth.png`
+  is a color map of it.
+- `<name>_normals.npy`: float32 `[H, W, 3]`, unit normals in the camera frame (x right, y up, z toward the camera).
+  `<name>_normals.png` maps them to `(n + 1) / 2`.
+
+Images are processed at their own resolution, scaled down to multiples of 16, so resize large photos first (the models
+were trained mostly on 576 x 768 Hypersim frames). One 480 x 640 image takes about 1.2 s and 12.5 GB of GPU
+memory. In Python:
+
+```python
+from dpa.predict import Predictor, load_image
+
+predictor = Predictor("rabischof/diffusion-prior-anchoring/flux3-normals")
+out = predictor(load_image("photo.png"))                  # {"normals": [3, H, W]}
+```
 
 ## Using DPA in your own training loop
 
