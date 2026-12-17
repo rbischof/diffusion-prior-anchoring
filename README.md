@@ -119,7 +119,9 @@ python -m dpa.predict --model rabischof/diffusion-prior-anchoring/flux3-depth-no
 ```
 
 `--model` also takes a local copy of a subfolder, `--input` an image or a folder of images, and `--seed` the noise seed
-(default 0, as in the paper's single-sample results). Per image, the outputs are:
+(default 0, as in the paper's single-sample results). PyTorch draws a seed's noise differently on GPUs with different
+numbers of multiprocessors, so single-sample results differ slightly between GPU models (for `flux3-depth`, by up to
+0.07 AbsRel-% per benchmark between an RTX 3090 and an RTX 6000 Ada). Per image, the outputs are:
 
 - `<name>_depth.npy`: float32 `[H, W]`, relative log depth, i.e. an affine function of log depth (about -1 near,
   1 far); metric depth is `exp(a * d + b)` with a scale `a` and shift `b` fitted to known depths. `<name>_depth.png`
